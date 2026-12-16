@@ -113,11 +113,50 @@ const server = http.createServer(async (req, res) => {
     me[currency] = Math.round((me[currency] - total) * 100) / 100;
     const rcpt = db.users[to];
     rcpt[currency] = Math.round((rcpt[currency] + amount) * 100) / 100;
-    const tr = { ref: ref(), from: me.phone, fromName: me.name, to, toName: rcpt.name, amount, fee, currency: currency.toUpperCase(), at: Date.now() };
+    const tr = { type: 'transfer', ref: ref(), from: me.phone, fromName: me.name, to, toName: rcpt.name, amount, fee, currency: currency.toUpperCase(), at: Date.now() };
     db.transfers.push(tr);
     db.notifications.push({ to, text: 'وصلك تحويل', detail: amount + ' ' + tr.currency + ' من ' + me.name, ref: tr.ref, at: Date.now(), read: false });
     save();
     return send(res, 200, { ok: true, transfer: tr, user: pubUser(me) });
+  }
+
+
+  if (p === '/api/bill' && req.method === 'POST') {
+    const b = await readBody(req);
+    const providers = ['Touch', 'Alfa', 'كهرباء لبنان', 'Ogero', 'مياه', 'اشتراك مولّد'];
+    const provider = String(b.provider || '');
+    const account = String(b.account || '').trim();
+    const amount = Number(b.amount);
+    const currency = b.currency === 'LBP' ? 'lbp' : 'usd';
+    if (!providers.includes(provider)) return send(res, 400, { error: 'اختر شركة الفاتورة' });
+    if (account.length < 3) return send(res, 400, { error: 'أدخل رقم الهاتف أو رقم الحساب' });
+    if (!amount || amount <= 0) return send(res, 400, { error: 'أدخل مبلغًا صحيحًا' });
+    if (me[currency] < amount) return send(res, 400, { error: 'رصيدك التجريبي لا يكفي لدفع هذه الفاتورة' });
+    me[currency] = Math.round((me[currency] - amount) * 100) / 100;
+    const tr = { type: 'bill', ref: ref(), from: me.phone, fromName: me.name, to: provider, toName: provider, provider, account, amount, fee: 0, currency: currency.toUpperCase(), at: Date.now() };
+    db.transfers.push(tr);
+    db.notifications.push({ to: me.phone, text: 'تم دفع فاتورة', detail: provider + ' — ' + amount + ' ' + tr.currency, ref: tr.ref, at: Date.now(), read: false });
+    save();
+    return send(res, 200, { ok: true, bill: tr, user: pubUser(me) });
+  }
+
+  if (p === '/api/agent' && req.method === 'POST') {
+    const b = await readBody(req);
+    const agents = ['بيروت', 'طرابلس', 'صيدا', 'زحلة', 'بعلبك', 'النبطية'];
+    const agent = String(b.agent || '');
+    const action = b.action === 'withdraw' ? 'withdraw' : 'deposit';
+    const amount = Number(b.amount);
+    const currency = b.currency === 'LBP' ? 'lbp' : 'usd';
+    if (!agents.includes(agent)) return send(res, 400, { error: 'اختر الوكيل' });
+    if (!amount || amount <= 0) return send(res, 400, { error: 'أدخل مبلغًا صحيحًا' });
+    if (action === 'withdraw' && me[currency] < amount) return send(res, 400, { error: 'رصيدك التجريبي لا يكفي للسحب' });
+    me[currency] = Math.round((me[currency] + (action === 'deposit' ? amount : -amount)) * 100) / 100;
+    const label = (action === 'deposit' ? 'إيداع نقدي' : 'سحب نقدي') + ' — وكيل ' + agent;
+    const tr = { type: 'agent', ref: ref(), from: action === 'deposit' ? 'agent:' + agent : me.phone, fromName: label, to: action === 'deposit' ? me.phone : 'agent:' + agent, toName: label, agent, action, amount, fee: 0, currency: currency.toUpperCase(), at: Date.now() };
+    db.transfers.push(tr);
+    db.notifications.push({ to: me.phone, text: label, detail: amount + ' ' + tr.currency, ref: tr.ref, at: Date.now(), read: false });
+    save();
+    return send(res, 200, { ok: true, operation: tr, user: pubUser(me) });
   }
 
   res.writeHead(404); res.end('not found');
@@ -129,105 +168,331 @@ const HTML = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>لبنان باي — نسخة تجريبية</title>
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#0a7d3b">
+<meta name="theme-color" content="#075e2e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
-body{margin:0;background:#eef5f0;color:#123}
-.wrap{max-width:480px;margin:0 auto;padding:16px}
-.card{background:#fff;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 2px 10px rgba(0,0,0,.08)}
-h1{color:#0a7d3b;text-align:center;margin:10px 0 2px}
-.sub{text-align:center;color:#555;margin:0 0 8px}
-.badge{display:block;text-align:center;background:#fff3cd;color:#7a5b00;border-radius:10px;padding:8px;font-weight:bold}
-label{display:block;margin:14px 0 6px;font-weight:bold}
-input,select{width:100%;padding:14px;font-size:18px;border:2px solid #cfe3d4;border-radius:12px;background:#fff}
-.row{display:flex;gap:8px}.row select{width:42%}.row input{flex:1}
-button{width:100%;padding:16px;font-size:19px;font-weight:bold;border:0;border-radius:14px;background:#0a7d3b;color:#fff;margin-top:16px;cursor:pointer}
-button.secondary{background:#e6f2e9;color:#0a7d3b}
-.balance{font-size:30px;font-weight:bold;color:#0a7d3b;text-align:center}
-.balance2{font-size:20px;text-align:center;color:#333}
-.err{color:#b00020;text-align:center;font-weight:bold;min-height:22px}
-.ok{color:#0a7d3b;text-align:center;font-weight:bold}
-.item{border-bottom:1px solid #eee;padding:10px 2px}
-.small{color:#666;font-size:14px}
-.bell{position:relative;display:inline-block}
-.dot{position:absolute;top:-6px;left:-10px;background:#d00;color:#fff;border-radius:50%;min-width:22px;height:22px;line-height:22px;text-align:center;font-size:13px;font-weight:bold}
-.hidden{display:none}
-.tabs{display:flex;gap:8px}.tabs button{margin-top:0}
+:root{--green:#0a7d3b;--deep:#075e2e;--deep2:#043d1e;--mint:#eef7f1;--mint2:#e2f1e7;--ink:#14231a;--muted:#6b7a70;--line:#e7ede9;--gold:#c9a227;--cream:#fdf6e3;--red:#c62828}
+*{box-sizing:border-box;font-family:"Tajawal",system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{background:#f7f9f7;color:var(--ink);font-size:17px;line-height:1.55}
+.wrap{max-width:480px;margin:0 auto;padding:0 18px 110px}
+.hidden{display:none!important}
+button{cursor:pointer;border:0;font-family:inherit}
+input,select{width:100%;padding:15px 16px;font-size:18px;border:1.5px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 4px rgba(10,125,59,.12)}
+label{display:block;margin:16px 0 7px;font-weight:700;font-size:15.5px}
+.row{display:flex;gap:9px}.row select{width:44%;font-weight:700}.row input{flex:1;min-width:0}
+.primary{width:100%;padding:17px;font-size:19px;font-weight:800;border-radius:18px;background:linear-gradient(135deg,#0d8a43,var(--deep));color:#fff;margin-top:20px;box-shadow:0 10px 24px rgba(7,94,46,.28)}
+.primary:active{transform:scale(.985)}
+.secondary{width:100%;padding:15px;font-size:17px;font-weight:800;border-radius:16px;background:var(--mint);color:var(--deep);margin-top:14px}
+.card{background:#fff;border-radius:24px;padding:22px;margin:16px 0;box-shadow:0 6px 24px rgba(20,35,26,.06);border:1px solid rgba(231,237,233,.7)}
+h2{font-size:21px;font-weight:900;margin:0 0 6px}
+h3{font-size:18px;font-weight:800;margin:0 0 8px}
+.small{color:var(--muted);font-size:14.5px}
+.err{color:var(--red);text-align:center;font-weight:700;min-height:24px;margin:10px 0 0}
+.ok{color:var(--green);text-align:center;font-weight:800;margin:10px 0 0}
+/* Login */
+.hero{margin:0 -18px;padding:44px 24px 74px;background:radial-gradient(420px 300px at 85% -40px,rgba(255,255,255,.22),transparent 60%),radial-gradient(360px 280px at 5% 115%,rgba(255,255,255,.14),transparent 60%),linear-gradient(150deg,#0d8a43,var(--deep) 55%,var(--deep2));color:#fff;text-align:center;border-radius:0 0 34px 34px;position:relative;overflow:hidden}
+.hero .logo{width:76px;height:76px;margin:0 auto 14px;background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.35);border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:900;backdrop-filter:blur(4px)}
+.hero h1{margin:0;font-size:38px;font-weight:900;letter-spacing:.2px}
+.hero p{margin:6px 0 0;opacity:.92;font-size:16.5px}
+.hero .trial{display:inline-block;margin-top:16px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);padding:6px 16px;border-radius:999px;font-weight:700;font-size:14.5px}
+.authCard{margin-top:-46px;position:relative;z-index:2}
+.tabs{display:flex;background:var(--mint);border-radius:16px;padding:5px;gap:5px}
+.tabs button{flex:1;padding:13px;font-size:17px;font-weight:800;border-radius:12px;background:transparent;color:var(--muted)}
+.tabs button.on{background:#fff;color:var(--deep);box-shadow:0 3px 10px rgba(20,35,26,.10)}
+/* Header */
+.topbar{display:flex;align-items:center;gap:13px;padding:22px 2px 4px}
+.avatar{width:56px;height:56px;border-radius:50%;background:linear-gradient(140deg,#0d8a43,var(--deep));color:#fff;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:900;box-shadow:0 8px 18px rgba(7,94,46,.30);flex:none}
+.topbar .who{flex:1;min-width:0}
+.topbar .hello{font-size:19px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .phone{color:var(--muted);font-size:15px;direction:ltr;text-align:right;font-weight:500}
+.iconBtn{width:50px;height:50px;border-radius:16px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(20,35,26,.06);color:var(--deep);flex:none;position:relative}
+.iconBtn svg{width:25px;height:25px}
+.dot{position:absolute;top:-6px;inset-inline-end:-6px;background:#d32f2f;color:#fff;border-radius:999px;min-width:23px;height:23px;line-height:23px;text-align:center;font-size:13px;font-weight:800;padding:0 5px;border:2px solid #f7f9f7}
+/* Balance */
+.balanceCard{position:relative;overflow:hidden;background:radial-gradient(340px 240px at 92% -60px,rgba(255,255,255,.20),transparent 62%),linear-gradient(145deg,#0c8540,var(--deep) 58%,var(--deep2));color:#fff;border-radius:26px;padding:26px 24px 24px;margin:18px 0 16px;box-shadow:0 16px 34px rgba(7,94,46,.32)}
+.balanceCard:before,.balanceCard:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.07)}
+.balanceCard:before{width:230px;height:230px;inset-inline-start:-80px;bottom:-130px}
+.balanceCard:after{width:150px;height:150px;inset-inline-start:38px;bottom:-105px}
+.balanceCard .lbl{opacity:.92;font-size:16px;font-weight:500;position:relative;z-index:1}
+.balance{font-size:47px;font-weight:900;line-height:1.15;direction:ltr;text-align:right;position:relative;z-index:1}
+.balance2{font-size:20px;font-weight:700;opacity:.95;position:relative;z-index:1}
+.rate{display:inline-block;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 16px;margin-top:16px;font-size:15px;font-weight:700;position:relative;z-index:1}
+/* Currency toggle */
+.curToggle{display:flex;gap:10px;margin:4px 0 18px}
+.curToggle button{flex:1;padding:15px 6px;font-size:16.5px;font-weight:800;border-radius:999px;background:#fff;color:var(--ink);border:1.5px solid var(--line);box-shadow:0 4px 14px rgba(20,35,26,.05)}
+.curToggle button.active{background:var(--mint2);color:var(--deep);border-color:var(--green)}
+/* Action tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:0 0 8px}
+.tile{background:var(--mint);border:1px solid rgba(10,125,59,.08);border-radius:22px;padding:18px 2px 14px;text-align:center;color:var(--deep);font-size:16px;font-weight:800;box-shadow:0 5px 16px rgba(20,35,26,.05)}
+.tile:active{transform:scale(.96)}
+.tile svg{width:30px;height:30px;display:block;margin:0 auto 8px}
+/* Sections */
+.secTitle{font-size:21px;font-weight:900;margin:26px 2px 12px}
+.qard{background:linear-gradient(160deg,#fffaf0,var(--cream));border:1px solid #f0e2b6;border-radius:24px;padding:22px;box-shadow:0 6px 24px rgba(160,125,20,.08)}
+.qard h3{font-size:19px}
+.tag{display:inline-block;background:linear-gradient(135deg,#e3bc3f,var(--gold));color:#fff;border-radius:999px;padding:4px 15px;font-weight:800;font-size:14px;margin-bottom:12px;box-shadow:0 4px 10px rgba(201,162,39,.35)}
+.qard p{margin:0 0 10px;color:#4a4230}
+.chips{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:4px}
+.chips button{padding:15px 4px;font-size:16px;font-weight:800;border-radius:16px;background:var(--mint);color:var(--deep);border:1.5px solid transparent}
+.chips button.active{background:var(--green);color:#fff;box-shadow:0 8px 18px rgba(10,125,59,.28)}
+.agent{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:15px 0;border-bottom:1px solid var(--line)}
+.agent:last-child{border-bottom:0}
+.agent .nm{font-weight:800;display:flex;align-items:center;gap:8px}
+.agent .nm svg{width:21px;height:21px;color:var(--green)}
+.agent .btns{display:flex;gap:7px}
+.agent .btns button{padding:10px 18px;font-size:15.5px;font-weight:800;border-radius:12px;background:var(--green);color:#fff}
+.agent .btns button.wd{background:var(--mint);color:var(--deep)}
+.item{display:flex;gap:13px;align-items:flex-start;padding:15px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .ic{width:46px;height:46px;border-radius:15px;background:var(--mint);color:var(--deep);display:flex;align-items:center;justify-content:center;flex:none}
+.item .ic svg{width:23px;height:23px}
+.item .tx{flex:1;min-width:0}
+.item .amt{font-weight:900;white-space:nowrap}
+.qr{width:180px;height:180px;margin:16px auto;display:grid;grid-template-columns:repeat(12,1fr);grid-template-rows:repeat(12,1fr);border:10px solid #fff;outline:2px solid var(--green);border-radius:8px;background:#fff}
+.qr div.on{background:#14231a}
+.bigPhone{font-size:27px;font-weight:900;text-align:center;direction:ltr;letter-spacing:.5px}
+.backBtn{background:none;color:var(--deep);font-weight:800;font-size:16px;padding:18px 0 0;display:flex;align-items:center;gap:6px}
+.backBtn svg{width:20px;height:20px}
+.foot{text-align:center;color:var(--muted);font-size:13.5px;margin-top:26px;padding:0 8px}
+/* Bottom nav */
+.bottomNav{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.97);border-top:1px solid var(--line);display:flex;max-width:480px;margin:0 auto;padding:8px 6px calc(8px + env(safe-area-inset-bottom));z-index:50;box-shadow:0 -6px 24px rgba(20,35,26,.06)}
+.bottomNav button{flex:1;background:none;color:#93a198;font-size:13px;font-weight:700;padding:6px 0 2px;position:relative;border-radius:14px}
+.bottomNav button svg{width:25px;height:25px;display:block;margin:0 auto 3px}
+.bottomNav button.active{color:var(--green)}
+.bottomNav .dot{top:0;inset-inline-end:calc(50% - 24px)}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h1>🇱🇧 لبنان باي</h1>
-<p class="sub">تحويل أموال داخل لبنان — نسخة مشتركة للتجربة</p>
-<span class="badge">⚠️ أموال وهمية للتجربة فقط — لا تتحرك أموال حقيقية</span>
 
-<div id="auth" class="card">
-  <div class="tabs">
-    <button id="tabReg" onclick="mode('reg')">حساب جديد</button>
-    <button id="tabLog" class="secondary" onclick="mode('log')">تسجيل دخول</button>
+<!-- AUTH -->
+<div id="auth">
+  <div class="hero">
+    <div class="logo">ل</div>
+    <h1>لبنان باي</h1>
+    <p>تحويل أموال داخل لبنان — بسرعة وأمان</p>
+    <span class="trial">نسخة تجريبية — أموال وهمية فقط</span>
   </div>
-  <div id="nameBox"><label>الاسم</label><input id="name" placeholder="مثال: علي"></div>
-  <label>رقم الهاتف</label>
-  <div class="row">
-    <select id="cc"></select>
-    <input id="phone" inputmode="tel" placeholder="رقمك بدون الصفر الأول">
+  <div class="card authCard">
+    <div class="tabs">
+      <button id="tabReg" class="on" onclick="mode('reg')">حساب جديد</button>
+      <button id="tabLog" onclick="mode('log')">تسجيل دخول</button>
+    </div>
+    <div id="nameBox"><label>الاسم</label><input id="name" placeholder="مثال: علي"></div>
+    <label>رقم الهاتف</label>
+    <div class="row">
+      <select id="cc"></select>
+      <input id="phone" inputmode="tel" placeholder="رقمك بدون الصفر الأول">
+    </div>
+    <label>رمز سري من 4 أرقام</label>
+    <input id="pin" inputmode="numeric" maxlength="4" placeholder="••••" style="text-align:center;letter-spacing:8px;font-size:22px">
+    <p class="err" id="authErr"></p>
+    <button class="primary" id="authBtn" onclick="doAuth()">إنشاء الحساب التجريبي</button>
+    <p class="small" style="text-align:center;margin-top:14px">عند التسجيل تحصل على رصيد وهمي $500 و20,000,000 ل.ل. للتجربة.</p>
   </div>
-  <label>رمز سري من 4 أرقام</label>
-  <input id="pin" inputmode="numeric" maxlength="4" placeholder="••••">
-  <p class="err" id="authErr"></p>
-  <button id="authBtn" onclick="doAuth()">إنشاء الحساب التجريبي</button>
-  <p class="small">عند التسجيل تحصل على رصيد وهمي $500 و20,000,000 ل.ل. للتجربة.</p>
+  <p class="foot">نموذج تجريبي لعرض الفكرة. الإطلاق الحقيقي يحتاج ترخيص مصرف لبنان واتفاقًا رسميًا مع الجهة المالية الشريكة.</p>
 </div>
 
+<!-- APP -->
 <div id="app" class="hidden">
-  <div class="card">
-    <p style="text-align:center;margin:0">أهلًا <b id="myName"></b> <span class="small" id="myPhone"></span></p>
-    <div class="balance" id="balUsd"></div>
-    <div class="balance2" id="balLbp"></div>
-    <p style="text-align:center"><span class="bell">🔔<span class="dot hidden" id="dot"></span></span></p>
-    <div id="notifs"></div>
+
+  <!-- HOME -->
+  <div class="view" id="view-home">
+    <div class="topbar">
+      <div class="avatar" id="avatar">ل</div>
+      <div class="who">
+        <div class="hello">أهلًا، <span id="myName"></span></div>
+        <div class="phone" id="myPhone"></div>
+      </div>
+      <button class="iconBtn" id="eyeBtn" onclick="toggleEye()" title="إظهار/إخفاء الرصيد"></button>
+    </div>
+
+    <div class="balanceCard">
+      <div class="lbl">رصيدك التجريبي — دولار أمريكي</div>
+      <div class="balance" id="balUsd"></div>
+      <div class="balance2" id="balLbp"></div>
+      <span class="rate">سعر الصرف التجريبي: 1$ = 89,500 ل.ل.</span>
+    </div>
+
+    <div class="curToggle">
+      <button id="curUsd" class="active" onclick="setCur('USD')">عمليات بالدولار $</button>
+      <button id="curLbp" onclick="setCur('LBP')">عمليات بالليرة ل.ل.</button>
+    </div>
+
+    <div class="tiles">
+      <button class="tile" onclick="go('send')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>إرسال</button>
+      <button class="tile" onclick="go('recv')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>استلام</button>
+      <button class="tile" onclick="go('bills')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-2-1.5L14 22l-2-1.5L10 22l-2-1.5L6 22Z"/><path d="M9 7h6M9 11h6"/></svg>فواتير</button>
+      <button class="tile" onclick="go('agents')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>الوكلاء</button>
+    </div>
+
+    <div class="secTitle">الربط المقترح مع القرض الحسن</div>
+    <div class="qard">
+      <span class="tag">تصوّر مقترح — قيد الدراسة</span>
+      <h3>حسابك الأساسي لدى جمعية القرض الحسن</h3>
+      <p>الفكرة أن ترتبط المحفظة بحسابك في جمعية القرض الحسن، فتكون الجمعية هي الجهة الأساسية للإيداع والسحب والقروض الحسنة بلا فوائد — لتيسير أمور الناس داخل لبنان.</p>
+      <p class="small">هذا تصوّر مقترح فقط، وليس اتفاقًا قائمًا مع الجمعية.</p>
+      <label>حاسبة قرض حسن تجريبية — مبلغ القرض ($)</label>
+      <input id="loanAmt" inputmode="decimal" placeholder="مثال: 1000">
+      <label>عدد الأشهر</label>
+      <input id="loanMonths" inputmode="numeric" placeholder="مثال: 10">
+      <p class="ok" id="loanOut"></p>
+      <button class="secondary" onclick="calcLoan()">احسب القسط الشهري</button>
+    </div>
+    <p class="foot">أموال وهمية للتجربة فقط — لا تتحرك أموال حقيقية.</p>
   </div>
 
-  <div class="card">
-    <h3>إرسال حوالة تجريبية</h3>
-    <label>رقم المستلم</label>
-    <div class="row">
-      <select id="cc2"></select>
-      <input id="toPhone" inputmode="tel" placeholder="رقم المستلم بدون الصفر الأول">
+  <!-- SEND -->
+  <div class="view hidden" id="view-send">
+    <button class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
+    <div class="card">
+      <h2>إرسال حوالة تجريبية</h2>
+      <p class="small">حوّل لأي رقم مسجّل في التطبيق، ويصله إشعار فورًا.</p>
+      <label>رقم المستلم</label>
+      <div class="row">
+        <select id="cc2"></select>
+        <input id="toPhone" inputmode="tel" placeholder="رقم المستلم بدون الصفر الأول">
+      </div>
+      <label>المبلغ (<span class="curName">دولار $</span>)</label>
+      <input id="amount" inputmode="decimal" placeholder="مثال: 50" style="font-size:24px;font-weight:800;text-align:center">
+      <p class="small" style="text-align:center">رسم تجريبي 1% يضاف على المبلغ.</p>
+      <p class="err" id="sendErr"></p>
+      <p class="ok" id="sendOk"></p>
+      <button class="primary" onclick="doSend()">إرسال الآن</button>
     </div>
-    <label>المبلغ</label>
-    <div class="row">
-      <select id="cur"><option value="USD">دولار $</option><option value="LBP">ليرة ل.ل.</option></select>
-      <input id="amount" inputmode="decimal" placeholder="مثال: 50">
-    </div>
-    <p class="small">رسم تجريبي 1% يضاف على المبلغ.</p>
-    <p class="err" id="sendErr"></p>
-    <p class="ok" id="sendOk"></p>
-    <button onclick="doSend()">إرسال الآن</button>
   </div>
 
-  <div class="card">
-    <h3>سجل العمليات</h3>
-    <div id="history"><p class="small">لا عمليات بعد</p></div>
-    <button class="secondary" onclick="logout()">تسجيل الخروج</button>
+  <!-- RECEIVE -->
+  <div class="view hidden" id="view-recv">
+    <button class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
+    <div class="card" style="text-align:center">
+      <h2>استلام حوالة</h2>
+      <p class="small">شارك رقمك مع المرسل، وبعد تسجيله يحوّل لك ويصلك إشعار «وصلك تحويل».</p>
+      <div class="qr" id="qr"></div>
+      <div class="bigPhone" id="recvPhone"></div>
+      <p class="ok" id="copyOk"></p>
+      <button class="primary" onclick="shareNumber()">مشاركة رقمي</button>
+    </div>
   </div>
+
+  <!-- BILLS -->
+  <div class="view hidden" id="view-bills">
+    <button class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
+    <div class="card">
+      <h2>دفع فواتير (تجريبي)</h2>
+      <p class="small">اختر الشركة وادفع من رصيدك الوهمي.</p>
+      <div style="height:10px"></div>
+      <div class="chips" id="billChips"></div>
+      <label>رقم الهاتف / رقم الحساب</label>
+      <input id="billAccount" inputmode="tel" placeholder="مثال: 70123456">
+      <label>المبلغ (<span class="curName">دولار $</span>)</label>
+      <input id="billAmount" inputmode="decimal" placeholder="مثال: 20" style="font-size:22px;font-weight:800;text-align:center">
+      <p class="err" id="billErr"></p>
+      <p class="ok" id="billOk"></p>
+      <button class="primary" onclick="doBill()">دفع الفاتورة</button>
+    </div>
+  </div>
+
+  <!-- AGENTS -->
+  <div class="view hidden" id="view-agents">
+    <button class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
+    <div class="card">
+      <h2>الوكلاء</h2>
+      <p class="small">إيداع وسحب نقدي تجريبي عند وكلاء معتمدين.</p>
+      <label>المبلغ (<span class="curName">دولار $</span>)</label>
+      <input id="agentAmount" inputmode="decimal" placeholder="مثال: 100" style="font-size:22px;font-weight:800;text-align:center">
+      <div id="agentsList" style="margin-top:8px"></div>
+      <p class="err" id="agentErr"></p>
+      <p class="ok" id="agentOk"></p>
+    </div>
+  </div>
+
+  <!-- NOTIFICATIONS -->
+  <div class="view hidden" id="view-notifs">
+    <div class="secTitle" style="margin-top:22px">الإشعارات</div>
+    <div class="card"><div id="notifs"><p class="small">لا إشعارات بعد</p></div></div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="view hidden" id="view-history">
+    <div class="secTitle" style="margin-top:22px">سجل العمليات</div>
+    <div class="card"><div id="history"><p class="small">لا عمليات بعد</p></div></div>
+  </div>
+
+  <!-- ACCOUNT -->
+  <div class="view hidden" id="view-account">
+    <div class="secTitle" style="margin-top:22px">حسابي</div>
+    <div class="card" style="text-align:center">
+      <div class="avatar" id="avatar2" style="margin:6px auto 12px;width:72px;height:72px;font-size:32px">ل</div>
+      <div style="font-size:21px;font-weight:900" id="accName"></div>
+      <div class="bigPhone" style="font-size:19px;color:var(--muted)" id="accPhone"></div>
+      <p class="small" style="margin-top:14px">حساب تجريبي بأموال وهمية. الإطلاق الحقيقي يحتاج ترخيص مصرف لبنان.</p>
+      <button class="secondary" onclick="logout()">تسجيل الخروج</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottomNav" id="bottomNav">
+    <button data-nav="home" class="active" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>الرئيسية</button>
+    <button data-nav="send" onclick="go('send')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>إرسال</button>
+    <button data-nav="notifs" onclick="go('notifs')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>الإشعارات<span class="dot hidden" id="dot"></span></button>
+    <button data-nav="history" onclick="go('history')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3.5 2"/></svg>السجل</button>
+    <button data-nav="account" onclick="go('account')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-3.6 4.5-5.5 8-5.5s6.5 1.9 8 5.5"/></svg>حسابي</button>
+  </nav>
 </div>
-<p class="small" style="text-align:center">نموذج تجريبي لعرض الفكرة. الإطلاق الحقيقي يحتاج ترخيص مصرف لبنان واتفاقًا رسميًا مع الجهة المالية الشريكة.</p>
 </div>
 <script>
 var COUNTRIES=[["لبنان","+961"],["ألمانيا","+49"],["فرنسا","+33"],["بريطانيا","+44"],["أمريكا","+1"],["كندا","+1"],["السعودية","+966"],["الإمارات","+971"],["قطر","+974"],["الكويت","+965"],["الأردن","+962"],["سوريا","+963"],["مصر","+20"],["العراق","+964"],["تركيا","+90"],["السويد","+46"],["هولندا","+31"],["بلجيكا","+32"],["سويسرا","+41"],["أستراليا","+61"]];
+var BILLS=["Touch","Alfa","كهرباء لبنان","Ogero","مياه","اشتراك مولّد"];
+var AGENTS=["بيروت","طرابلس","صيدا","زحلة","بعلبك","النبطية"];
+var EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+var EYEOFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17.6 17.6 0 0 1-3.2 3.7M6.6 6.9A16.9 16.9 0 0 0 2.5 12S6 18 12 18c1.5 0 2.9-.4 4.1-1"/></svg>';
+var IC_BELL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>';
+var IC_SEND='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>';
+var IC_RECV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>';
+var IC_BILL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-2-1.5L14 22l-2-1.5L10 22l-2-1.5L6 22Z"/><path d="M9 7h6M9 11h6"/></svg>';
+var IC_PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+var curMode='reg', curCur='USD', billProvider='Touch', hideBal=false, lastUser=null, lastUnread=0;
 function fillCc(id){var s=document.getElementById(id);COUNTRIES.forEach(function(c){var o=document.createElement('option');o.value=c[1];o.textContent=c[0]+' '+c[1];s.appendChild(o);});}
 fillCc('cc');fillCc('cc2');
-var curMode='reg';
+document.getElementById('eyeBtn').innerHTML=EYE;
+(function(){var c=document.getElementById('billChips');
+ BILLS.forEach(function(b,i){var btn=document.createElement('button');btn.textContent=b;if(i===0)btn.className='active';
+  btn.onclick=function(){billProvider=b;Array.prototype.forEach.call(c.children,function(x){x.className='';});btn.className='active';};
+  c.appendChild(btn);});
+ var al=document.getElementById('agentsList');
+ AGENTS.forEach(function(a){var d=document.createElement('div');d.className='agent';
+  d.innerHTML='<span class="nm">'+IC_PIN+'وكيل '+a+'</span>';
+  var b1=document.createElement('button');b1.textContent='إيداع';b1.onclick=function(){doAgent(a,'deposit');};
+  var b2=document.createElement('button');b2.textContent='سحب';b2.className='wd';b2.onclick=function(){doAgent(a,'withdraw');};
+  var sp=document.createElement('span');sp.className='btns';sp.appendChild(b1);sp.appendChild(b2);d.appendChild(sp);al.appendChild(d);});
+})();
 function mode(m){curMode=m;
  document.getElementById('nameBox').style.display=m==='reg'?'block':'none';
  document.getElementById('authBtn').textContent=m==='reg'?'إنشاء الحساب التجريبي':'تسجيل الدخول';
- document.getElementById('tabReg').className=m==='reg'?'':'secondary';
- document.getElementById('tabLog').className=m==='log'?'':'secondary';}
-function fullPhone(ccId,phoneId){var n=document.getElementById(phoneId).value.replace(/[\\s()-]/g,'').replace(/^0+/,'');return document.getElementById(ccId).value+n;}
+ document.getElementById('tabReg').className=m==='reg'?'on':'';
+ document.getElementById('tabLog').className=m==='log'?'on':'';}
+function setCur(c){curCur=c;
+ document.getElementById('curUsd').className=c==='USD'?'active':'';
+ document.getElementById('curLbp').className=c==='LBP'?'active':'';
+ Array.prototype.forEach.call(document.querySelectorAll('.curName'),function(e){e.textContent=c==='USD'?'دولار $':'ليرة ل.ل.';});}
+function go(v){Array.prototype.forEach.call(document.querySelectorAll('.view'),function(e){e.classList.add('hidden');});
+ document.getElementById('view-'+v).classList.remove('hidden');
+ var navMap={home:'home',send:'send',recv:'send',bills:'home',agents:'home',notifs:'notifs',history:'history',account:'account'};
+ Array.prototype.forEach.call(document.querySelectorAll('#bottomNav button'),function(b){b.className=b.getAttribute('data-nav')===navMap[v]?'active':'';});
+ window.scrollTo(0,0);
+ if(v==='notifs'){api('/api/notifications/read',{}).then(function(){refresh();});}}
+function toggleEye(){hideBal=!hideBal;document.getElementById('eyeBtn').innerHTML=hideBal?EYEOFF:EYE;renderBal();}
+function renderBal(){if(!lastUser)return;
+ document.getElementById('balUsd').textContent=hideBal?'$ ••••':'$'+fmt(lastUser.usd);
+ document.getElementById('balLbp').textContent=hideBal?'•••• ل.ل.':fmt(lastUser.lbp)+' ل.ل.';}
+function fullPhone(ccId,phoneId){var n=document.getElementById(phoneId).value.replace(/[\s()-]/g,'').replace(/^0+/,'');return document.getElementById(ccId).value+n;}
 function api(path,body){return fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(localStorage.getItem('token')||'')},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json();});}
 function doAuth(){
  var body={name:document.getElementById('name').value,phone:fullPhone('cc','phone'),pin:document.getElementById('pin').value};
@@ -237,30 +502,66 @@ function doAuth(){
  });}
 function fmt(n){return Number(n).toLocaleString('en-US');}
 function showApp(){document.getElementById('auth').classList.add('hidden');document.getElementById('app').classList.remove('hidden');}
+function drawQr(phone){var q=document.getElementById('qr');q.innerHTML='';var seed=0;
+ for(var i=0;i<phone.length;i++)seed=(seed*31+phone.charCodeAt(i))>>>0;
+ for(var j=0;j<144;j++){seed=(seed*1103515245+12345)>>>0;var d=document.createElement('div');
+  if((seed>>16)%2)d.className='on';q.appendChild(d);}}
 function refresh(){
  api('/api/me').then(function(d){
   if(d.error)return;
+  lastUser=d.user;
   document.getElementById('myName').textContent=d.user.name;
   document.getElementById('myPhone').textContent=d.user.phone;
-  document.getElementById('balUsd').textContent='$'+fmt(d.user.usd);
-  document.getElementById('balLbp').textContent=fmt(d.user.lbp)+' ل.ل.';
+  document.getElementById('recvPhone').textContent=d.user.phone;
+  document.getElementById('accName').textContent=d.user.name;
+  document.getElementById('accPhone').textContent=d.user.phone;
+  var ini=(d.user.name||'ل').trim().charAt(0).toUpperCase();
+  document.getElementById('avatar').textContent=ini;
+  document.getElementById('avatar2').textContent=ini;
+  drawQr(d.user.phone);renderBal();
   var dot=document.getElementById('dot');
   if(d.unread>0){dot.textContent=d.unread;dot.classList.remove('hidden');
-    if(navigator.vibrate)navigator.vibrate(200);
+    if(d.unread>lastUnread&&navigator.vibrate)navigator.vibrate(200);
   }else dot.classList.add('hidden');
-  document.getElementById('notifs').innerHTML=d.notifications.slice(0,5).map(function(n){
-    return '<div class="item">🔔 <b>'+n.text+'</b> — '+n.detail+'<div class="small">'+new Date(n.at).toLocaleString()+'</div></div>';}).join('');
+  lastUnread=d.unread;
+  document.getElementById('notifs').innerHTML=d.notifications.length?d.notifications.map(function(n){
+    return '<div class="item"><span class="ic">'+IC_BELL+'</span><div class="tx"><b>'+n.text+'</b><div>'+n.detail+'</div><div class="small">'+new Date(n.at).toLocaleString()+'</div></div></div>';}).join(''):'<p class="small">لا إشعارات بعد</p>';
   document.getElementById('history').innerHTML=d.history.length?d.history.map(function(t){
-    var mine=t.from===d.user.phone;
-    return '<div class="item">'+(mine?'⬆️ أرسلت إلى '+t.toName:'⬇️ وصلك من '+t.fromName)+' — <b>'+fmt(t.amount)+' '+t.currency+'</b><div class="small">مرجع '+t.ref+' • '+new Date(t.at).toLocaleString()+'</div></div>';}).join(''):'<p class="small">لا عمليات بعد</p>';
+    var label,ic,sign;
+    if(t.type==='bill'){label='دفعت فاتورة '+t.provider+' ('+t.account+')';ic=IC_BILL;sign='−';}
+    else if(t.type==='agent'){label=t.toName;ic=IC_PIN;sign=(t.action==='deposit'?'+':'−');}
+    else if(t.from===d.user.phone){label='أرسلت إلى '+t.toName;ic=IC_SEND;sign='−';}
+    else{label='وصلك من '+t.fromName;ic=IC_RECV;sign='+';}
+    return '<div class="item"><span class="ic">'+ic+'</span><div class="tx"><b>'+label+'</b><div class="small">مرجع '+t.ref+' • '+new Date(t.at).toLocaleString()+'</div></div><div class="amt">'+sign+fmt(t.amount)+' '+t.currency+'</div></div>';}).join(''):'<p class="small">لا عمليات بعد</p>';
  });}
 function doSend(){
  document.getElementById('sendErr').textContent='';document.getElementById('sendOk').textContent='';
- api('/api/transfer',{to:fullPhone('cc2','toPhone'),amount:Number(document.getElementById('amount').value),currency:document.getElementById('cur').value}).then(function(d){
+ api('/api/transfer',{to:fullPhone('cc2','toPhone'),amount:Number(document.getElementById('amount').value),currency:curCur}).then(function(d){
   if(d.error){document.getElementById('sendErr').textContent=d.error;return;}
-  document.getElementById('sendOk').textContent='✅ تم الإرسال! رقم المرجع '+d.transfer.ref;
+  document.getElementById('sendOk').textContent='تم الإرسال بنجاح! رقم المرجع '+d.transfer.ref;
   refresh();
  });}
+function doBill(){
+ document.getElementById('billErr').textContent='';document.getElementById('billOk').textContent='';
+ api('/api/bill',{provider:billProvider,account:document.getElementById('billAccount').value,amount:Number(document.getElementById('billAmount').value),currency:curCur}).then(function(d){
+  if(d.error){document.getElementById('billErr').textContent=d.error;return;}
+  document.getElementById('billOk').textContent='تم دفع فاتورة '+d.bill.provider+'! رقم المرجع '+d.bill.ref;
+  refresh();
+ });}
+function doAgent(agent,action){
+ document.getElementById('agentErr').textContent='';document.getElementById('agentOk').textContent='';
+ api('/api/agent',{agent:agent,action:action,amount:Number(document.getElementById('agentAmount').value),currency:curCur}).then(function(d){
+  if(d.error){document.getElementById('agentErr').textContent=d.error;return;}
+  document.getElementById('agentOk').textContent=d.operation.toName+' — مرجع '+d.operation.ref;
+  refresh();
+ });}
+function shareNumber(){var phone=lastUser?lastUser.phone:'';
+ var text='حوّل لي على لبنان باي (تجريبي) على رقمي: '+phone;
+ if(navigator.share){navigator.share({text:text});}
+ else if(navigator.clipboard){navigator.clipboard.writeText(phone);document.getElementById('copyOk').textContent='تم نسخ رقمك';}}
+function calcLoan(){var a=Number(document.getElementById('loanAmt').value),m=Number(document.getElementById('loanMonths').value);
+ if(!a||!m||a<=0||m<=0){document.getElementById('loanOut').textContent='أدخل المبلغ وعدد الأشهر';return;}
+ document.getElementById('loanOut').textContent='القسط الشهري التجريبي: $'+fmt(Math.round(a/m*100)/100)+' لمدة '+m+' شهرًا، بلا فوائد.';}
 function logout(){localStorage.removeItem('token');location.reload();}
 if(localStorage.getItem('token')){showApp();refresh();}
 setInterval(function(){if(localStorage.getItem('token'))refresh();},5000);
@@ -268,3 +569,4 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
 </script>
 </body>
 </html>`;
+
