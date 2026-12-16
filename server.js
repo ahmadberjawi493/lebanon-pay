@@ -159,6 +159,31 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { ok: true, operation: tr, user: pubUser(me) });
   }
 
+  if (p === '/api/recharge' && req.method === 'POST') {
+    const b = await readBody(req);
+    const carriers = ['Touch', 'Alfa'];
+    const denoms = [1, 3, 5, 10, 20];
+    const RATE = 89500;
+    const carrier = String(b.carrier || '');
+    const denom = Number(b.denomination);
+    const phone = normPhone(b.phone);
+    const currency = b.currency === 'LBP' ? 'lbp' : 'usd';
+    if (!carriers.includes(carrier)) return send(res, 400, { error: 'اختر الشركة: Touch أو Alfa' });
+    if (!denoms.includes(denom)) return send(res, 400, { error: 'اختر فئة البطاقة' });
+    if (!validPhone(phone)) return send(res, 400, { error: 'أدخل رقم الهاتف المراد شحنه مع رمز البلد' });
+    const amount = currency === 'lbp' ? denom * RATE : denom;
+    if (me[currency] < amount) return send(res, 400, { error: 'رصيدك التجريبي لا يكفي لشراء هذه البطاقة' });
+    me[currency] = Math.round((me[currency] - amount) * 100) / 100;
+    let digits = '';
+    for (let i = 0; i < 14; i++) digits += crypto.randomInt(0, 10);
+    const code = digits.replace(/(\d{4})(\d{4})(\d{4})(\d{2})/, '$1-$2-$3-$4');
+    const tr = { type: 'recharge', ref: ref(), from: me.phone, fromName: me.name, to: carrier, toName: 'بطاقة شحن ' + carrier, carrier, phone, denomination: denom, code, amount, fee: 0, currency: currency.toUpperCase(), at: Date.now() };
+    db.transfers.push(tr);
+    db.notifications.push({ to: me.phone, text: 'اشتريت بطاقة شحن ' + carrier, detail: 'بطاقة $' + denom + ' للرقم ' + phone + ' — كود تجريبي ' + code, ref: tr.ref, at: Date.now(), read: false });
+    save();
+    return send(res, 200, { ok: true, recharge: tr, user: pubUser(me) });
+  }
+
   res.writeHead(404); res.end('not found');
 });
 
@@ -266,6 +291,20 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
 .bottomNav button svg{width:25px;height:25px;display:block;margin:0 auto 3px}
 .bottomNav button.active{color:var(--green)}
 .bottomNav .dot{top:0;inset-inline-end:calc(50% - 24px)}
+.tile.wide{width:100%;display:flex;align-items:center;justify-content:center;gap:11px;padding:17px;font-size:17.5px;margin:0 0 8px}
+.tile.wide svg{margin:0;width:27px;height:27px}
+.chips.two{grid-template-columns:1fr 1fr}
+.denoms{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:4px}
+.denoms button{padding:16px 4px 13px;border-radius:18px;background:var(--mint);color:var(--deep);border:1.5px solid transparent;text-align:center}
+.denoms button .d{font-size:23px;font-weight:900;display:block;line-height:1.15;direction:ltr}
+.denoms button .l{font-size:13px;font-weight:700;color:var(--muted)}
+.denoms button.active{background:linear-gradient(145deg,#0c8540,var(--deep));color:#fff;box-shadow:0 10px 22px rgba(7,94,46,.30)}
+.denoms button.active .l{color:rgba(255,255,255,.85)}
+.codeCard{background:linear-gradient(150deg,#0c8540,var(--deep) 60%,var(--deep2));color:#fff;border-radius:22px;padding:24px 18px;text-align:center;margin-top:18px;box-shadow:0 14px 30px rgba(7,94,46,.30)}
+.codeCard .ct{font-weight:800;font-size:16px;opacity:.94}
+.codeCard .code{font-size:27px;font-weight:900;letter-spacing:2px;direction:ltr;margin:12px 0 4px;font-variant-numeric:tabular-nums}
+.codeCard .cs{font-size:14px;opacity:.88}
+.codeCard .secondary{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.4)}
 </style>
 </head>
 <body>
@@ -331,6 +370,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
       <button class="tile" onclick="go('bills')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-2-1.5L14 22l-2-1.5L10 22l-2-1.5L6 22Z"/><path d="M9 7h6M9 11h6"/></svg>فواتير</button>
       <button class="tile" onclick="go('agents')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>الوكلاء</button>
     </div>
+    <button class="tile wide" onclick="go('recharge')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/><path d="M12.8 6.5 10 11h2.2l-.9 3.5L14 10h-2.2Z"/></svg>بطاقات شحن Touch وAlfa</button>
 
     <div class="secTitle">الربط المقترح مع القرض الحسن</div>
     <div class="qard">
@@ -413,6 +453,35 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
     </div>
   </div>
 
+  <!-- RECHARGE -->
+  <div class="view hidden" id="view-recharge">
+    <button class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
+    <div class="card">
+      <h2>بطاقات شحن (تجريبي)</h2>
+      <p class="small">اشترِ بطاقة تعبئة رصيد Touch أو Alfa من رصيدك الوهمي، وبيوصلك كود شحن تجريبي.</p>
+      <label>الشركة</label>
+      <div class="chips two" id="carrierChips"></div>
+      <label>فئة البطاقة</label>
+      <div class="denoms" id="denomGrid"></div>
+      <label>رقم الهاتف المراد شحنه</label>
+      <div class="row">
+        <select id="cc3"></select>
+        <input id="rechargePhone" inputmode="tel" placeholder="رقم الهاتف بدون الصفر الأول">
+      </div>
+      <p class="small" style="text-align:center;margin-top:12px">الدفع من رصيدك التجريبي بعملة العمليات المختارة (<span class="curName">دولار $</span>) — سعر الصرف التجريبي 1$ = 89,500 ل.ل.</p>
+      <p class="err" id="rechargeErr"></p>
+      <button class="primary" onclick="doRecharge()">شراء البطاقة</button>
+      <div class="codeCard hidden" id="codeCard">
+        <div class="ct" id="codeTitle"></div>
+        <div class="code" id="codeVal"></div>
+        <div class="cs">كود شحن تجريبي — لا يشحن رصيدًا حقيقيًا</div>
+        <div class="cs" id="codeRef"></div>
+        <button class="secondary" onclick="copyCode()">نسخ الكود</button>
+        <p class="ok" id="copyCodeOk" style="color:#fff"></p>
+      </div>
+    </div>
+  </div>
+
   <!-- NOTIFICATIONS -->
   <div class="view hidden" id="view-notifs">
     <div class="secTitle" style="margin-top:22px">الإشعارات</div>
@@ -458,9 +527,11 @@ var IC_SEND='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 var IC_RECV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>';
 var IC_BILL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-2-1.5L14 22l-2-1.5L10 22l-2-1.5L6 22Z"/><path d="M9 7h6M9 11h6"/></svg>';
 var IC_PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+var IC_CARD='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/><path d="M12.8 6.5 10 11h2.2l-.9 3.5L14 10h-2.2Z"/></svg>';
+var CARRIERS=['Touch','Alfa'], DENOMS=[1,3,5,10,20], RATE=89500, carrier='Touch', denom=5, lastCode='';
 var curMode='reg', curCur='USD', billProvider='Touch', hideBal=false, lastUser=null, lastUnread=0;
 function fillCc(id){var s=document.getElementById(id);COUNTRIES.forEach(function(c){var o=document.createElement('option');o.value=c[1];o.textContent=c[0]+' '+c[1];s.appendChild(o);});}
-fillCc('cc');fillCc('cc2');
+fillCc('cc');fillCc('cc2');fillCc('cc3');
 document.getElementById('eyeBtn').innerHTML=EYE;
 (function(){var c=document.getElementById('billChips');
  BILLS.forEach(function(b,i){var btn=document.createElement('button');btn.textContent=b;if(i===0)btn.className='active';
@@ -472,6 +543,15 @@ document.getElementById('eyeBtn').innerHTML=EYE;
   var b1=document.createElement('button');b1.textContent='إيداع';b1.onclick=function(){doAgent(a,'deposit');};
   var b2=document.createElement('button');b2.textContent='سحب';b2.className='wd';b2.onclick=function(){doAgent(a,'withdraw');};
   var sp=document.createElement('span');sp.className='btns';sp.appendChild(b1);sp.appendChild(b2);d.appendChild(sp);al.appendChild(d);});
+ var cc=document.getElementById('carrierChips');
+ CARRIERS.forEach(function(car,i){var btn=document.createElement('button');btn.textContent=car;if(i===0)btn.className='active';
+  btn.onclick=function(){carrier=car;Array.prototype.forEach.call(cc.children,function(x){x.className='';});btn.className='active';};
+  cc.appendChild(btn);});
+ var dg=document.getElementById('denomGrid');
+ DENOMS.forEach(function(dn){var btn=document.createElement('button');if(dn===denom)btn.className='active';
+  btn.innerHTML='<span class="d">$'+dn+'</span><span class="l">'+fmt(dn*RATE)+' ل.ل.</span>';
+  btn.onclick=function(){denom=dn;Array.prototype.forEach.call(dg.children,function(x){x.className='';});btn.className='active';};
+  dg.appendChild(btn);});
 })();
 function mode(m){curMode=m;
  document.getElementById('nameBox').style.display=m==='reg'?'block':'none';
@@ -484,9 +564,13 @@ function setCur(c){curCur=c;
  Array.prototype.forEach.call(document.querySelectorAll('.curName'),function(e){e.textContent=c==='USD'?'دولار $':'ليرة ل.ل.';});}
 function go(v){Array.prototype.forEach.call(document.querySelectorAll('.view'),function(e){e.classList.add('hidden');});
  document.getElementById('view-'+v).classList.remove('hidden');
- var navMap={home:'home',send:'send',recv:'send',bills:'home',agents:'home',notifs:'notifs',history:'history',account:'account'};
+ var navMap={home:'home',send:'send',recv:'send',bills:'home',agents:'home',recharge:'home',notifs:'notifs',history:'history',account:'account'};
  Array.prototype.forEach.call(document.querySelectorAll('#bottomNav button'),function(b){b.className=b.getAttribute('data-nav')===navMap[v]?'active':'';});
  window.scrollTo(0,0);
+ if(v==='recharge'&&lastUser&&!document.getElementById('rechargePhone').value){
+  var ph=lastUser.phone;
+  if(ph.indexOf('+961')===0){document.getElementById('cc3').value='+961';document.getElementById('rechargePhone').value=ph.slice(4);}
+  else{document.getElementById('rechargePhone').value=ph.replace(/^\+/,'');}}
  if(v==='notifs'){api('/api/notifications/read',{}).then(function(){refresh();});}}
 function toggleEye(){hideBal=!hideBal;document.getElementById('eyeBtn').innerHTML=hideBal?EYEOFF:EYE;renderBal();}
 function renderBal(){if(!lastUser)return;
@@ -528,7 +612,8 @@ function refresh(){
     return '<div class="item"><span class="ic">'+IC_BELL+'</span><div class="tx"><b>'+n.text+'</b><div>'+n.detail+'</div><div class="small">'+new Date(n.at).toLocaleString()+'</div></div></div>';}).join(''):'<p class="small">لا إشعارات بعد</p>';
   document.getElementById('history').innerHTML=d.history.length?d.history.map(function(t){
     var label,ic,sign;
-    if(t.type==='bill'){label='دفعت فاتورة '+t.provider+' ('+t.account+')';ic=IC_BILL;sign='−';}
+    if(t.type==='recharge'){label='بطاقة شحن '+t.carrier+' $'+t.denomination+' ('+t.phone+')';ic=IC_CARD;sign='−';}
+    else if(t.type==='bill'){label='دفعت فاتورة '+t.provider+' ('+t.account+')';ic=IC_BILL;sign='−';}
     else if(t.type==='agent'){label=t.toName;ic=IC_PIN;sign=(t.action==='deposit'?'+':'−');}
     else if(t.from===d.user.phone){label='أرسلت إلى '+t.toName;ic=IC_SEND;sign='−';}
     else{label='وصلك من '+t.fromName;ic=IC_RECV;sign='+';}
@@ -555,6 +640,20 @@ function doAgent(agent,action){
   document.getElementById('agentOk').textContent=d.operation.toName+' — مرجع '+d.operation.ref;
   refresh();
  });}
+function doRecharge(){
+ document.getElementById('rechargeErr').textContent='';document.getElementById('copyCodeOk').textContent='';
+ api('/api/recharge',{carrier:carrier,denomination:denom,phone:fullPhone('cc3','rechargePhone'),currency:curCur}).then(function(d){
+  if(d.error){document.getElementById('rechargeErr').textContent=d.error;return;}
+  lastCode=d.recharge.code;
+  document.getElementById('codeTitle').textContent='بطاقة شحن '+d.recharge.carrier+' — $'+d.recharge.denomination+' للرقم '+d.recharge.phone;
+  document.getElementById('codeVal').textContent=d.recharge.code;
+  document.getElementById('codeRef').textContent='رقم المرجع '+d.recharge.ref;
+  document.getElementById('codeCard').classList.remove('hidden');
+  refresh();
+ });}
+function copyCode(){
+ if(navigator.clipboard&&lastCode){navigator.clipboard.writeText(lastCode);
+  document.getElementById('copyCodeOk').textContent='تم نسخ الكود التجريبي';}}
 function shareNumber(){var phone=lastUser?lastUser.phone:'';
  var text='حوّل لي على لبنان باي (تجريبي) على رقمي: '+phone;
  if(navigator.share){navigator.share({text:text});}
