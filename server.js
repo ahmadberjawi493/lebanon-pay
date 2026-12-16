@@ -285,6 +285,27 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
 .backBtn{background:none;color:var(--deep);font-weight:800;font-size:16px;padding:18px 0 0;display:flex;align-items:center;gap:6px}
 .backBtn svg{width:20px;height:20px}
 .foot{text-align:center;color:var(--muted);font-size:13.5px;margin-top:26px;padding:0 8px}
+.credit{text-align:center;margin:18px auto 4px;font-size:15.5px;font-weight:800;color:var(--deep)}
+.credit span{color:var(--gold)}
+.credit:before,.credit:after{content:"";display:inline-block;vertical-align:middle;width:34px;height:1.5px;background:linear-gradient(90deg,transparent,var(--gold));margin:0 10px}
+.credit:after{background:linear-gradient(90deg,var(--gold),transparent)}
+.row .ccBtn{width:47%;flex:none;min-height:56px;padding:12px 10px;font-size:17px;font-weight:800;border:2px solid var(--green);border-radius:16px;background:var(--mint);color:var(--deep);display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 14px rgba(10,125,59,.12)}
+.row .ccBtn:active{transform:scale(.97)}
+.row .ccBtn .flag{font-size:22px;line-height:1}
+.row .ccBtn .code{direction:ltr}
+.row .ccBtn .chev{font-size:13px;color:var(--green)}
+.ccOverlay{position:fixed;inset:0;background:rgba(10,25,16,.55);z-index:100;display:flex;align-items:flex-end;justify-content:center}
+.ccSheet{background:#fff;width:100%;max-width:480px;max-height:82vh;border-radius:26px 26px 0 0;padding:20px 18px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;box-shadow:0 -12px 40px rgba(0,0,0,.25)}
+.ccSheet h3{font-size:20px;text-align:center;margin-bottom:14px}
+.ccSearch{margin-bottom:12px}
+.ccList{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.ccItem{width:100%;display:flex;align-items:center;gap:13px;padding:15px 12px;font-size:18px;font-weight:700;background:#fff;border-bottom:1px solid var(--line);color:var(--ink);text-align:right;border-radius:12px}
+.ccItem:active,.ccItem.sel{background:var(--mint)}
+.ccItem .flag{font-size:27px;line-height:1}
+.ccItem .nm{flex:1}
+.ccItem .code{direction:ltr;color:var(--deep);font-weight:900}
+.ccItem .tick{color:var(--green);font-weight:900;width:22px;text-align:center}
+.ccClose{width:100%;padding:15px;font-size:17px;font-weight:800;border-radius:16px;background:var(--mint);color:var(--deep);margin-top:14px}
 /* Bottom nav */
 .bottomNav{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.97);border-top:1px solid var(--line);display:flex;max-width:480px;margin:0 auto;padding:8px 6px calc(8px + env(safe-area-inset-bottom));z-index:50;box-shadow:0 -6px 24px rgba(20,35,26,.06)}
 .bottomNav button{flex:1;background:none;color:#93a198;font-size:13px;font-weight:700;padding:6px 0 2px;position:relative;border-radius:14px}
@@ -326,7 +347,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
     <div id="nameBox"><label>الاسم</label><input id="name" placeholder="مثال: علي"></div>
     <label>رقم الهاتف</label>
     <div class="row">
-      <select id="cc"></select>
+      <input type="hidden" id="cc" value="+961"><button type="button" class="ccBtn" id="ccBtn" onclick="openCc('cc')"></button>
       <input id="phone" inputmode="tel" placeholder="رقمك بدون الصفر الأول">
     </div>
     <label>رمز سري من 4 أرقام</label>
@@ -336,6 +357,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
     <p class="small" style="text-align:center;margin-top:14px">عند التسجيل تحصل على رصيد وهمي $500 و20,000,000 ل.ل. للتجربة.</p>
   </div>
   <p class="foot">نموذج تجريبي لعرض الفكرة. الإطلاق الحقيقي يحتاج ترخيص مصرف لبنان واتفاقًا رسميًا مع الجهة المالية الشريكة.</p>
+  <div class="credit">صُمّم هذا التطبيق على يد <span>أحمد برجاوي</span></div>
 </div>
 
 <!-- APP -->
@@ -386,6 +408,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
       <button class="secondary" onclick="calcLoan()">احسب القسط الشهري</button>
     </div>
     <p class="foot">أموال وهمية للتجربة فقط — لا تتحرك أموال حقيقية.</p>
+    <div class="credit">صُمّم هذا التطبيق على يد <span>أحمد برجاوي</span></div>
   </div>
 
   <!-- SEND -->
@@ -396,7 +419,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
       <p class="small">حوّل لأي رقم مسجّل في التطبيق، ويصله إشعار فورًا.</p>
       <label>رقم المستلم</label>
       <div class="row">
-        <select id="cc2"></select>
+        <input type="hidden" id="cc2" value="+961"><button type="button" class="ccBtn" id="cc2Btn" onclick="openCc('cc2')"></button>
         <input id="toPhone" inputmode="tel" placeholder="رقم المستلم بدون الصفر الأول">
       </div>
       <label>المبلغ (<span class="curName">دولار $</span>)</label>
@@ -465,7 +488,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
       <div class="denoms" id="denomGrid"></div>
       <label>رقم الهاتف المراد شحنه</label>
       <div class="row">
-        <select id="cc3"></select>
+        <input type="hidden" id="cc3" value="+961"><button type="button" class="ccBtn" id="cc3Btn" onclick="openCc('cc3')"></button>
         <input id="rechargePhone" inputmode="tel" placeholder="رقم الهاتف بدون الصفر الأول">
       </div>
       <p class="small" style="text-align:center;margin-top:12px">الدفع من رصيدك التجريبي بعملة العمليات المختارة (<span class="curName">دولار $</span>) — سعر الصرف التجريبي 1$ = 89,500 ل.ل.</p>
@@ -503,6 +526,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
       <div class="bigPhone" style="font-size:19px;color:var(--muted)" id="accPhone"></div>
       <p class="small" style="margin-top:14px">حساب تجريبي بأموال وهمية. الإطلاق الحقيقي يحتاج ترخيص مصرف لبنان.</p>
       <button class="secondary" onclick="logout()">تسجيل الخروج</button>
+      <div class="credit">صُمّم هذا التطبيق على يد <span>أحمد برجاوي</span></div>
     </div>
   </div>
 
@@ -516,8 +540,16 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
   </nav>
 </div>
 </div>
+<div class="ccOverlay hidden" id="ccOverlay" onclick="if(event.target===this)closeCc()">
+  <div class="ccSheet">
+    <h3>اختر بلدك</h3>
+    <input class="ccSearch" id="ccSearch" placeholder="ابحث عن بلدك… مثال: ألمانيا" oninput="renderCcList()">
+    <div class="ccList" id="ccList"></div>
+    <button class="ccClose" onclick="closeCc()">إغلاق</button>
+  </div>
+</div>
 <script>
-var COUNTRIES=[["لبنان","+961"],["ألمانيا","+49"],["فرنسا","+33"],["بريطانيا","+44"],["أمريكا","+1"],["كندا","+1"],["السعودية","+966"],["الإمارات","+971"],["قطر","+974"],["الكويت","+965"],["الأردن","+962"],["سوريا","+963"],["مصر","+20"],["العراق","+964"],["تركيا","+90"],["السويد","+46"],["هولندا","+31"],["بلجيكا","+32"],["سويسرا","+41"],["أستراليا","+61"]];
+var COUNTRIES=[["لبنان","+961","🇱🇧"],["ألمانيا","+49","🇩🇪"],["سوريا","+963","🇸🇾"],["فلسطين","+970","🇵🇸"],["الأردن","+962","🇯🇴"],["مصر","+20","🇪🇬"],["العراق","+964","🇮🇶"],["السعودية","+966","🇸🇦"],["الإمارات","+971","🇦🇪"],["قطر","+974","🇶🇦"],["الكويت","+965","🇰🇼"],["البحرين","+973","🇧🇭"],["عُمان","+968","🇴🇲"],["اليمن","+967","🇾🇪"],["ليبيا","+218","🇱🇾"],["تونس","+216","🇹🇳"],["الجزائر","+213","🇩🇿"],["المغرب","+212","🇲🇦"],["تركيا","+90","🇹🇷"],["فرنسا","+33","🇫🇷"],["بريطانيا","+44","🇬🇧"],["إيطاليا","+39","🇮🇹"],["إسبانيا","+34","🇪🇸"],["هولندا","+31","🇳🇱"],["بلجيكا","+32","🇧🇪"],["سويسرا","+41","🇨🇭"],["النمسا","+43","🇦🇹"],["السويد","+46","🇸🇪"],["الدنمارك","+45","🇩🇰"],["النرويج","+47","🇳🇴"],["أمريكا","+1","🇺🇸"],["كندا","+1","🇨🇦"],["أستراليا","+61","🇦🇺"]];
 var BILLS=["Touch","Alfa","كهرباء لبنان","Ogero","مياه","اشتراك مولّد"];
 var AGENTS=["بيروت","طرابلس","صيدا","زحلة","بعلبك","النبطية"];
 var EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -530,8 +562,23 @@ var IC_PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 var IC_CARD='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/><path d="M12.8 6.5 10 11h2.2l-.9 3.5L14 10h-2.2Z"/></svg>';
 var CARRIERS=['Touch','Alfa'], DENOMS=[1,3,5,10,20], RATE=89500, carrier='Touch', denom=5, lastCode='';
 var curMode='reg', curCur='USD', billProvider='Touch', hideBal=false, lastUser=null, lastUnread=0;
-function fillCc(id){var s=document.getElementById(id);COUNTRIES.forEach(function(c){var o=document.createElement('option');o.value=c[1];o.textContent=c[0]+' '+c[1];s.appendChild(o);});}
-fillCc('cc');fillCc('cc2');fillCc('cc3');
+var ccTarget='cc';
+function countryByCode(code){for(var i=0;i<COUNTRIES.length;i++)if(COUNTRIES[i][1]===code)return COUNTRIES[i];return COUNTRIES[0];}
+function setCc(id,code){document.getElementById(id).value=code;var c=countryByCode(code);
+ document.getElementById(id+'Btn').innerHTML='<span class="flag">'+c[2]+'</span><span>'+c[0]+'</span><span class="code">'+c[1]+'</span><span class="chev">▾</span>';}
+function openCc(id){ccTarget=id;document.getElementById('ccSearch').value='';
+ document.getElementById('ccOverlay').classList.remove('hidden');renderCcList();}
+function closeCc(){document.getElementById('ccOverlay').classList.add('hidden');}
+function renderCcList(){var q=document.getElementById('ccSearch').value.trim();
+ var cur=document.getElementById(ccTarget).value;var list=document.getElementById('ccList');list.innerHTML='';
+ COUNTRIES.forEach(function(c){
+  if(q&&c[0].indexOf(q)===-1&&c[1].indexOf(q)===-1)return;
+  var b=document.createElement('button');b.type='button';b.className='ccItem'+(c[1]===cur?' sel':'');
+  b.innerHTML='<span class="flag">'+c[2]+'</span><span class="nm">'+c[0]+'</span><span class="code">'+c[1]+'</span><span class="tick">'+(c[1]===cur?'✓':'')+'</span>';
+  b.onclick=function(){setCc(ccTarget,c[1]);closeCc();};
+  list.appendChild(b);});
+ if(!list.children.length)list.innerHTML='<p class="small" style="text-align:center;padding:18px">لا توجد نتائج — جرّب اسمًا آخر</p>';}
+setCc('cc','+961');setCc('cc2','+961');setCc('cc3','+961');
 document.getElementById('eyeBtn').innerHTML=EYE;
 (function(){var c=document.getElementById('billChips');
  BILLS.forEach(function(b,i){var btn=document.createElement('button');btn.textContent=b;if(i===0)btn.className='active';
@@ -568,8 +615,9 @@ function go(v){Array.prototype.forEach.call(document.querySelectorAll('.view'),f
  Array.prototype.forEach.call(document.querySelectorAll('#bottomNav button'),function(b){b.className=b.getAttribute('data-nav')===navMap[v]?'active':'';});
  window.scrollTo(0,0);
  if(v==='recharge'&&lastUser&&!document.getElementById('rechargePhone').value){
-  var ph=lastUser.phone;
-  if(ph.indexOf('+961')===0){document.getElementById('cc3').value='+961';document.getElementById('rechargePhone').value=ph.slice(4);}
+  var ph=lastUser.phone,best=null;
+  COUNTRIES.forEach(function(c){if(ph.indexOf(c[1])===0&&(!best||c[1].length>best[1].length))best=c;});
+  if(best){setCc('cc3',best[1]);document.getElementById('rechargePhone').value=ph.slice(best[1].length);}
   else{document.getElementById('rechargePhone').value=ph.replace(/^\+/,'');}}
  if(v==='notifs'){api('/api/notifications/read',{}).then(function(){refresh();});}}
 function toggleEye(){hideBal=!hideBal;document.getElementById('eyeBtn').innerHTML=hideBal?EYEOFF:EYE;renderBal();}
