@@ -1,0 +1,1 @@
+{"description":"لبنان باي — نسخة تجريبية مشتركة بأموال وهمية فقط","engines":{"node":">=18"},"main":"server.js","name":"lebanon-pay-trial","scripts":{"start":"node server.js"},"version":"1.0.0"}
