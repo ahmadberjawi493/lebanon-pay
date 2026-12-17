@@ -42,7 +42,7 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
 
   if (p === '/' || p === '/index.html') {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store, no-cache, must-revalidate' });
     return res.end(HTML);
   }
   if (p === '/manifest.json') {
@@ -58,8 +58,8 @@ const server = http.createServer(async (req, res) => {
     return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="20" fill="#0a7d3b"/><text x="50" y="68" font-size="52" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="bold">ل</text></svg>');
   }
   if (p === '/sw.js') {
-    res.writeHead(200, { 'Content-Type': 'application/javascript' });
-    return res.end("self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('fetch',e=>{});");
+    res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store'});
+    return res.end("self.addEventListener('install',function(e){self.skipWaiting();});self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.map(function(c){return caches.delete(c);}));}).then(function(){return self.registration.unregister();}).then(function(){return self.clients.matchAll();}).then(function(cs){cs.forEach(function(c){c.navigate(c.url);});}));});");
   }
 
   if (p === '/api/register' && req.method === 'POST') {
@@ -206,7 +206,8 @@ html,body{margin:0;padding:0}
 body{background:#f7f9f7;color:var(--ink);font-size:17px;line-height:1.55}
 .wrap{max-width:480px;margin:0 auto;padding:0 18px 110px}
 .hidden{display:none!important}
-button{cursor:pointer;border:0;font-family:inherit}
+button{cursor:pointer;border:0;font-family:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#toast{position:fixed;left:16px;right:16px;bottom:24px;z-index:200;background:#b71c1c;color:#fff;font-weight:800;font-size:16px;text-align:center;padding:15px 18px;border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.3);display:none}
 input,select{width:100%;padding:15px 16px;font-size:18px;border:1.5px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);outline:none;transition:border-color .15s,box-shadow .15s}
 input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 4px rgba(10,125,59,.12)}
 label{display:block;margin:16px 0 7px;font-weight:700;font-size:15.5px}
@@ -294,6 +295,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
 .row .ccBtn .flag{font-size:22px;line-height:1}
 .row .ccBtn .code{direction:ltr}
 .row .ccBtn .chev{font-size:13px;color:var(--green)}
+.ccOverlay.hidden{display:none!important;pointer-events:none!important}
 .ccOverlay{position:fixed;inset:0;background:rgba(10,25,16,.55);z-index:100;display:flex;align-items:flex-end;justify-content:center}
 .ccSheet{background:#fff;width:100%;max-width:480px;max-height:82vh;border-radius:26px 26px 0 0;padding:20px 18px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;box-shadow:0 -12px 40px rgba(0,0,0,.25)}
 .ccSheet h3{font-size:20px;text-align:center;margin-bottom:14px}
@@ -341,8 +343,8 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
   </div>
   <div class="card authCard">
     <div class="tabs">
-      <button id="tabReg" class="on" onclick="mode('reg')">حساب جديد</button>
-      <button id="tabLog" onclick="mode('log')">تسجيل دخول</button>
+      <button type="button" id="tabReg" class="on" onclick="mode('reg')">حساب جديد</button>
+      <button type="button" id="tabLog" onclick="mode('log')">تسجيل دخول</button>
     </div>
     <div id="nameBox"><label>الاسم</label><input id="name" placeholder="مثال: علي"></div>
     <label>رقم الهاتف</label>
@@ -353,7 +355,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
     <label>رمز سري من 4 أرقام</label>
     <input id="pin" inputmode="numeric" maxlength="4" placeholder="••••" style="text-align:center;letter-spacing:8px;font-size:22px">
     <p class="err" id="authErr"></p>
-    <button class="primary" id="authBtn" onclick="doAuth()">إنشاء الحساب التجريبي</button>
+    <button type="button" class="primary" id="authBtn" onclick="doAuth()">إنشاء الحساب التجريبي</button>
     <p class="small" style="text-align:center;margin-top:14px">عند التسجيل تحصل على رصيد وهمي $500 و20,000,000 ل.ل. للتجربة.</p>
   </div>
   <p class="foot">نموذج تجريبي لعرض الفكرة. الإطلاق الحقيقي يحتاج ترخيص مصرف لبنان واتفاقًا رسميًا مع الجهة المالية الشريكة.</p>
@@ -371,7 +373,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
         <div class="hello">أهلًا، <span id="myName"></span></div>
         <div class="phone" id="myPhone"></div>
       </div>
-      <button class="iconBtn" id="eyeBtn" onclick="toggleEye()" title="إظهار/إخفاء الرصيد"></button>
+      <button type="button" class="iconBtn" id="eyeBtn" onclick="toggleEye()" title="إظهار/إخفاء الرصيد"></button>
     </div>
 
     <div class="balanceCard">
@@ -382,17 +384,17 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
     </div>
 
     <div class="curToggle">
-      <button id="curUsd" class="active" onclick="setCur('USD')">عمليات بالدولار $</button>
-      <button id="curLbp" onclick="setCur('LBP')">عمليات بالليرة ل.ل.</button>
+      <button type="button" id="curUsd" class="active" onclick="setCur('USD')">عمليات بالدولار $</button>
+      <button type="button" id="curLbp" onclick="setCur('LBP')">عمليات بالليرة ل.ل.</button>
     </div>
 
     <div class="tiles">
-      <button class="tile" onclick="go('send')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>إرسال</button>
-      <button class="tile" onclick="go('recv')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>استلام</button>
-      <button class="tile" onclick="go('bills')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-2-1.5L14 22l-2-1.5L10 22l-2-1.5L6 22Z"/><path d="M9 7h6M9 11h6"/></svg>فواتير</button>
-      <button class="tile" onclick="go('agents')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>الوكلاء</button>
+      <button type="button" class="tile" onclick="go('send')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>إرسال</button>
+      <button type="button" class="tile" onclick="go('recv')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>استلام</button>
+      <button type="button" class="tile" onclick="go('bills')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-2-1.5L14 22l-2-1.5L10 22l-2-1.5L6 22Z"/><path d="M9 7h6M9 11h6"/></svg>فواتير</button>
+      <button type="button" class="tile" onclick="go('agents')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>الوكلاء</button>
     </div>
-    <button class="tile wide" onclick="go('recharge')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/><path d="M12.8 6.5 10 11h2.2l-.9 3.5L14 10h-2.2Z"/></svg>بطاقات شحن Touch وAlfa</button>
+    <button type="button" class="tile wide" onclick="go('recharge')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/><path d="M12.8 6.5 10 11h2.2l-.9 3.5L14 10h-2.2Z"/></svg>بطاقات شحن Touch وAlfa</button>
 
     <div class="secTitle">الربط المقترح مع القرض الحسن</div>
     <div class="qard">
@@ -405,7 +407,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
       <label>عدد الأشهر</label>
       <input id="loanMonths" inputmode="numeric" placeholder="مثال: 10">
       <p class="ok" id="loanOut"></p>
-      <button class="secondary" onclick="calcLoan()">احسب القسط الشهري</button>
+      <button type="button" class="secondary" onclick="calcLoan()">احسب القسط الشهري</button>
     </div>
     <p class="foot">أموال وهمية للتجربة فقط — لا تتحرك أموال حقيقية.</p>
     <div class="credit">صُمّم هذا التطبيق على يد <span>أحمد برجاوي</span></div>
@@ -413,7 +415,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
 
   <!-- SEND -->
   <div class="view hidden" id="view-send">
-    <button class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
+    <button type="button" class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
     <div class="card">
       <h2>إرسال حوالة تجريبية</h2>
       <p class="small">حوّل لأي رقم مسجّل في التطبيق، ويصله إشعار فورًا.</p>
@@ -427,26 +429,26 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
       <p class="small" style="text-align:center">رسم تجريبي 1% يضاف على المبلغ.</p>
       <p class="err" id="sendErr"></p>
       <p class="ok" id="sendOk"></p>
-      <button class="primary" onclick="doSend()">إرسال الآن</button>
+      <button type="button" class="primary" onclick="doSend()">إرسال الآن</button>
     </div>
   </div>
 
   <!-- RECEIVE -->
   <div class="view hidden" id="view-recv">
-    <button class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
+    <button type="button" class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
     <div class="card" style="text-align:center">
       <h2>استلام حوالة</h2>
       <p class="small">شارك رقمك مع المرسل، وبعد تسجيله يحوّل لك ويصلك إشعار «وصلك تحويل».</p>
       <div class="qr" id="qr"></div>
       <div class="bigPhone" id="recvPhone"></div>
       <p class="ok" id="copyOk"></p>
-      <button class="primary" onclick="shareNumber()">مشاركة رقمي</button>
+      <button type="button" class="primary" onclick="shareNumber()">مشاركة رقمي</button>
     </div>
   </div>
 
   <!-- BILLS -->
   <div class="view hidden" id="view-bills">
-    <button class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
+    <button type="button" class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
     <div class="card">
       <h2>دفع فواتير (تجريبي)</h2>
       <p class="small">اختر الشركة وادفع من رصيدك الوهمي.</p>
@@ -458,13 +460,13 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
       <input id="billAmount" inputmode="decimal" placeholder="مثال: 20" style="font-size:22px;font-weight:800;text-align:center">
       <p class="err" id="billErr"></p>
       <p class="ok" id="billOk"></p>
-      <button class="primary" onclick="doBill()">دفع الفاتورة</button>
+      <button type="button" class="primary" onclick="doBill()">دفع الفاتورة</button>
     </div>
   </div>
 
   <!-- AGENTS -->
   <div class="view hidden" id="view-agents">
-    <button class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
+    <button type="button" class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
     <div class="card">
       <h2>الوكلاء</h2>
       <p class="small">إيداع وسحب نقدي تجريبي عند وكلاء معتمدين.</p>
@@ -478,7 +480,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
 
   <!-- RECHARGE -->
   <div class="view hidden" id="view-recharge">
-    <button class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
+    <button type="button" class="backBtn" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>رجوع</button>
     <div class="card">
       <h2>بطاقات شحن (تجريبي)</h2>
       <p class="small">اشترِ بطاقة تعبئة رصيد Touch أو Alfa من رصيدك الوهمي، وبيوصلك كود شحن تجريبي.</p>
@@ -493,13 +495,13 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
       </div>
       <p class="small" style="text-align:center;margin-top:12px">الدفع من رصيدك التجريبي بعملة العمليات المختارة (<span class="curName">دولار $</span>) — سعر الصرف التجريبي 1$ = 89,500 ل.ل.</p>
       <p class="err" id="rechargeErr"></p>
-      <button class="primary" onclick="doRecharge()">شراء البطاقة</button>
+      <button type="button" class="primary" onclick="doRecharge()">شراء البطاقة</button>
       <div class="codeCard hidden" id="codeCard">
         <div class="ct" id="codeTitle"></div>
         <div class="code" id="codeVal"></div>
         <div class="cs">كود شحن تجريبي — لا يشحن رصيدًا حقيقيًا</div>
         <div class="cs" id="codeRef"></div>
-        <button class="secondary" onclick="copyCode()">نسخ الكود</button>
+        <button type="button" class="secondary" onclick="copyCode()">نسخ الكود</button>
         <p class="ok" id="copyCodeOk" style="color:#fff"></p>
       </div>
     </div>
@@ -525,29 +527,39 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
       <div style="font-size:21px;font-weight:900" id="accName"></div>
       <div class="bigPhone" style="font-size:19px;color:var(--muted)" id="accPhone"></div>
       <p class="small" style="margin-top:14px">حساب تجريبي بأموال وهمية. الإطلاق الحقيقي يحتاج ترخيص مصرف لبنان.</p>
-      <button class="secondary" onclick="logout()">تسجيل الخروج</button>
+      <button type="button" class="secondary" onclick="logout()">تسجيل الخروج</button>
       <div class="credit">صُمّم هذا التطبيق على يد <span>أحمد برجاوي</span></div>
     </div>
   </div>
 
   <!-- BOTTOM NAV -->
   <nav class="bottomNav" id="bottomNav">
-    <button data-nav="home" class="active" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>الرئيسية</button>
-    <button data-nav="send" onclick="go('send')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>إرسال</button>
-    <button data-nav="notifs" onclick="go('notifs')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>الإشعارات<span class="dot hidden" id="dot"></span></button>
-    <button data-nav="history" onclick="go('history')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3.5 2"/></svg>السجل</button>
-    <button data-nav="account" onclick="go('account')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-3.6 4.5-5.5 8-5.5s6.5 1.9 8 5.5"/></svg>حسابي</button>
+    <button type="button" data-nav="home" class="active" onclick="go('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>الرئيسية</button>
+    <button type="button" data-nav="send" onclick="go('send')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>إرسال</button>
+    <button type="button" data-nav="notifs" onclick="go('notifs')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>الإشعارات<span class="dot hidden" id="dot"></span></button>
+    <button type="button" data-nav="history" onclick="go('history')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3.5 2"/></svg>السجل</button>
+    <button type="button" data-nav="account" onclick="go('account')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-3.6 4.5-5.5 8-5.5s6.5 1.9 8 5.5"/></svg>حسابي</button>
   </nav>
 </div>
 </div>
+<div id="toast"></div>
 <div class="ccOverlay hidden" id="ccOverlay" onclick="if(event.target===this)closeCc()">
   <div class="ccSheet">
     <h3>اختر بلدك</h3>
     <input class="ccSearch" id="ccSearch" placeholder="ابحث عن أي بلد في العالم… مثال: ألمانيا أو 49" oninput="renderCcList()">
     <div class="ccList" id="ccList"></div>
-    <button class="ccClose" onclick="closeCc()">إغلاق</button>
+    <button type="button" class="ccClose" onclick="closeCc()">إغلاق</button>
   </div>
 </div>
+<script>
+var _mem={};
+function storeGet(k){try{return window.localStorage.getItem(k);}catch(e){return _mem[k]||null;}}
+function storeSet(k,v){try{window.localStorage.setItem(k,v);}catch(e){_mem[k]=v;}}
+function storeDel(k){try{window.localStorage.removeItem(k);}catch(e){delete _mem[k];}}
+function showToast(msg){try{var t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.style.display='block';setTimeout(function(){t.style.display='none';},4500);}catch(e){}}
+window.onerror=function(){showToast('حدث خطأ، حدّث الصفحة وحاول مرة أخرى');return false;};
+if(window.addEventListener)window.addEventListener('unhandledrejection',function(){showToast('حدث خطأ، حدّث الصفحة وحاول مرة أخرى');});
+</script>
 <script>
 var COUNTRIES=[["لبنان","+961","🇱🇧"],["ألمانيا","+49","🇩🇪"],["سوريا","+963","🇸🇾"],["فلسطين","+970","🇵🇸"],["الأردن","+962","🇯🇴"],["مصر","+20","🇪🇬"],["السعودية","+966","🇸🇦"],["الإمارات","+971","🇦🇪"],["قطر","+974","🇶🇦"],["الكويت","+965","🇰🇼"],["فرنسا","+33","🇫🇷"],["أمريكا","+1","🇺🇸"],["آيسلندا","+354","🇮🇸"],["إثيوبيا","+251","🇪🇹"],["أذربيجان","+994","🇦🇿"],["أرمينيا","+374","🇦🇲"],["أروبا","+297","🇦🇼"],["إريتريا","+291","🇪🇷"],["إسبانيا","+34","🇪🇸"],["أستراليا","+61","🇦🇺"],["إستونيا","+372","🇪🇪"],["إسرائيل","+972","🇮🇱"],["إسواتيني","+268","🇸🇿"],["أفغانستان","+93","🇦🇫"],["إقليم المحيط الهندي البريطاني","+246","🇮🇴"],["الأرجنتين","+54","🇦🇷"],["الإكوادور","+593","🇪🇨"],["ألبانيا","+355","🇦🇱"],["البحرين","+973","🇧🇭"],["البرازيل","+55","🇧🇷"],["البرتغال","+351","🇵🇹"],["البوسنة والهرسك","+387","🇧🇦"],["التشيك","+420","🇨🇿"],["الجبل الأسود","+382","🇲🇪"],["الجزائر","+213","🇩🇿"],["الدانمرك","+45","🇩🇰"],["الرأس الأخضر","+238","🇨🇻"],["السلفادور","+503","🇸🇻"],["السنغال","+221","🇸🇳"],["السودان","+249","🇸🇩"],["السويد","+46","🇸🇪"],["الصحراء الغربية","+212","🇪🇭"],["الصومال","+252","🇸🇴"],["الصين","+86","🇨🇳"],["العراق","+964","🇮🇶"],["الغابون","+241","🇬🇦"],["الفاتيكان","+379","🇻🇦"],["الفلبين","+63","🇵🇭"],["القارة القطبية الجنوبية","+672","🇦🇶"],["الكاميرون","+237","🇨🇲"],["الكونغو","+242","🇨🇬"],["الكونغو الديمقراطية","+243","🇨🇩"],["المغرب","+212","🇲🇦"],["المكسيك","+52","🇲🇽"],["النرويج","+47","🇳🇴"],["النمسا","+43","🇦🇹"],["النيجر","+227","🇳🇪"],["الهند","+91","🇮🇳"],["اليابان","+81","🇯🇵"],["اليمن","+967","🇾🇪"],["اليونان","+30","🇬🇷"],["أنتيغوا وبربودا","+1268","🇦🇬"],["أندورا","+376","🇦🇩"],["إندونيسيا","+62","🇮🇩"],["أنغولا","+244","🇦🇴"],["أنغويلا","+1264","🇦🇮"],["أورغواي","+598","🇺🇾"],["أوزبكستان","+998","🇺🇿"],["أوغندا","+256","🇺🇬"],["أوكرانيا","+380","🇺🇦"],["إيران","+98","🇮🇷"],["أيرلندا","+353","🇮🇪"],["إيطاليا","+39","🇮🇹"],["بابوا غينيا الجديدة","+675","🇵🇬"],["باراغواي","+595","🇵🇾"],["باكستان","+92","🇵🇰"],["بالاو","+680","🇵🇼"],["بربادوس","+1246","🇧🇧"],["برمودا","+1441","🇧🇲"],["بروناي","+673","🇧🇳"],["بريطانيا","+44","🇬🇧"],["بلجيكا","+32","🇧🇪"],["بلغاريا","+359","🇧🇬"],["بليز","+501","🇧🇿"],["بنغلاديش","+880","🇧🇩"],["بنما","+507","🇵🇦"],["بنين","+229","🇧🇯"],["بوتان","+975","🇧🇹"],["بوتسوانا","+267","🇧🇼"],["بورتوريكو","+1787","🇵🇷"],["بوركينا فاسو","+226","🇧🇫"],["بوروندي","+257","🇧🇮"],["بولندا","+48","🇵🇱"],["بوليفيا","+591","🇧🇴"],["بولينيزيا الفرنسية","+689","🇵🇫"],["بونير","+599","🇧🇶"],["بيتكيرن","+64","🇵🇳"],["بيرو","+51","🇵🇪"],["بيلاروس","+375","🇧🇾"],["تايلاند","+66","🇹🇭"],["تايوان","+886","🇹🇼"],["تركمانستان","+993","🇹🇲"],["تركيا","+90","🇹🇷"],["ترينيداد وتوباغو","+1868","🇹🇹"],["تشاد","+235","🇹🇩"],["تشيلي","+56","🇨🇱"],["تنزانيا","+255","🇹🇿"],["توغو","+228","🇹🇬"],["توفالو","+688","🇹🇻"],["توكيلاو","+690","🇹🇰"],["تونس","+216","🇹🇳"],["تونغا","+676","🇹🇴"],["تيمور الشرقية","+670","🇹🇱"],["جامايكا","+1876","🇯🇲"],["جبل طارق","+350","🇬🇮"],["جزر البهاما","+1242","🇧🇸"],["جزر العذراء الأمريكية","+1340","🇻🇮"],["جزر العذراء البريطانية","+1284","🇻🇬"],["جزر القمر","+269","🇰🇲"],["جزر المالديف","+960","🇲🇻"],["جزر أولاند","+358","🇦🇽"],["جزر توركس وكايكوس","+1649","🇹🇨"],["جزر سليمان","+677","🇸🇧"],["جزر فارو","+298","🇫🇴"],["جزر فوكلاند","+500","🇫🇰"],["جزر كايمان","+1345","🇰🇾"],["جزر كوك","+682","🇨🇰"],["جزر كوكوس","+61","🇨🇨"],["جزر مارشال","+692","🇲🇭"],["جزر ماريانا الشمالية","+1670","🇲🇵"],["جزيرة الكريسماس","+61","🇨🇽"],["جزيرة مان","+441624","🇮🇲"],["جزيرة نورفولك","+672","🇳🇫"],["جمهورية أفريقيا الوسطى","+236","🇨🇫"],["جمهورية الدومينيكان","+1809","🇩🇴"],["جنوب أفريقيا","+27","🇿🇦"],["جنوب السودان","+211","🇸🇸"],["جورجيا","+995","🇬🇪"],["جورجيا الجنوبية","+500","🇬🇸"],["جيبوتي","+253","🇩🇯"],["جيرزي","+441534","🇯🇪"],["دومينيكا","+1767","🇩🇲"],["رواندا","+250","🇷🇼"],["روسيا","+7","🇷🇺"],["رومانيا","+40","🇷🇴"],["ريونيون","+262","🇷🇪"],["زامبيا","+260","🇿🇲"],["زيمبابوي","+263","🇿🇼"],["ساحل العاج","+225","🇨🇮"],["ساموا","+685","🇼🇸"],["ساموا الأمريكية","+1684","🇦🇸"],["سان بارتليمي","+590","🇧🇱"],["سان بيير وميكلون","+508","🇵🇲"],["سان مارتن","+590","🇲🇫"],["سان مارينو","+378","🇸🇲"],["سانت فنسنت وجزر غرينادين","+1784","🇻🇨"],["سانت كيتس ونيفيس","+1869","🇰🇳"],["سانت لوسيا","+1758","🇱🇨"],["سانت هيلينا","+290","🇸🇭"],["ساو تومي وبرينسيبي","+239","🇸🇹"],["سريلانكا","+94","🇱🇰"],["سفالبارد","+47","🇸🇯"],["سلوفاكيا","+421","🇸🇰"],["سلوفينيا","+386","🇸🇮"],["سنغافورة","+65","🇸🇬"],["سورينام","+597","🇸🇷"],["سويسرا","+41","🇨🇭"],["سيراليون","+232","🇸🇱"],["سيشل","+248","🇸🇨"],["سينت مارتن","+1721","🇸🇽"],["صربيا","+381","🇷🇸"],["طاجيكستان","+992","🇹🇯"],["عُمان","+968","🇴🇲"],["غامبيا","+220","🇬🇲"],["غانا","+233","🇬🇭"],["غرينادا","+1473","🇬🇩"],["غرينلاند","+299","🇬🇱"],["غواتيمالا","+502","🇬🇹"],["غوادلوب","+590","🇬🇵"],["غوام","+1671","🇬🇺"],["غويانا الفرنسية","+594","🇬🇫"],["غيانا","+592","🇬🇾"],["غيرنزي","+441481","🇬🇬"],["غينيا","+224","🇬🇳"],["غينيا الاستوائية","+240","🇬🇶"],["غينيا بيساو","+245","🇬🇼"],["فانواتو","+678","🇻🇺"],["فنزويلا","+58","🇻🇪"],["فنلندا","+358","🇫🇮"],["فيتنام","+84","🇻🇳"],["فيجي","+679","🇫🇯"],["قبرص","+357","🇨🇾"],["قيرغيزستان","+996","🇰🇬"],["كازاخستان","+7","🇰🇿"],["كاليدونيا الجديدة","+687","🇳🇨"],["كرواتيا","+385","🇭🇷"],["كمبوديا","+855","🇰🇭"],["كندا","+1","🇨🇦"],["كوبا","+53","🇨🇺"],["كوراساو","+599","🇨🇼"],["كوريا الجنوبية","+82","🇰🇷"],["كوريا الشمالية","+850","🇰🇵"],["كوستاريكا","+506","🇨🇷"],["كوسوفو","+383","🇽🇰"],["كولومبيا","+57","🇨🇴"],["كيريباتي","+686","🇰🇮"],["كينيا","+254","🇰🇪"],["لاتفيا","+371","🇱🇻"],["لاوس","+856","🇱🇦"],["لوكسمبورغ","+352","🇱🇺"],["ليبيا","+218","🇱🇾"],["ليبيريا","+231","🇱🇷"],["ليتوانيا","+370","🇱🇹"],["ليختنشتاين","+423","🇱🇮"],["ليسوتو","+266","🇱🇸"],["مارتينيك","+596","🇲🇶"],["ماكاو","+853","🇲🇴"],["مالطا","+356","🇲🇹"],["مالي","+223","🇲🇱"],["ماليزيا","+60","🇲🇾"],["مايوت","+262","🇾🇹"],["مدغشقر","+261","🇲🇬"],["مقدونيا الشمالية","+389","🇲🇰"],["ملاوي","+265","🇲🇼"],["منغوليا","+976","🇲🇳"],["موريتانيا","+222","🇲🇷"],["موريشيوس","+230","🇲🇺"],["موزمبيق","+258","🇲🇿"],["مولدوفا","+373","🇲🇩"],["موناكو","+377","🇲🇨"],["مونتسرات","+1664","🇲🇸"],["ميانمار (بورما)","+95","🇲🇲"],["ميكرونيزيا","+691","🇫🇲"],["ناميبيا","+264","🇳🇦"],["ناورو","+674","🇳🇷"],["نيبال","+977","🇳🇵"],["نيجيريا","+234","🇳🇬"],["نيكاراغوا","+505","🇳🇮"],["نيوزيلندا","+64","🇳🇿"],["نيوي","+683","🇳🇺"],["هايتي","+509","🇭🇹"],["هندوراس","+504","🇭🇳"],["هنغاريا","+36","🇭🇺"],["هولندا","+31","🇳🇱"],["هونغ كونغ","+852","🇭🇰"],["واليس وفوتونا","+681","🇼🇫"]];
 var BILLS=["Touch","Alfa","كهرباء لبنان","Ogero","مياه","اشتراك مولّد"];
@@ -585,9 +597,9 @@ function renderCcList(){var q=normAr(document.getElementById('ccSearch').value);
   b.onclick=(function(cc){return function(){setCc(ccTarget,cc[1],cc[0]);closeCc();};})(c);
   list.appendChild(b);});
  if(!list.children.length)list.innerHTML='<p class="small" style="text-align:center;padding:18px">لا توجد نتائج — جرّب اسمًا آخر</p>';}
-setCc('cc','+961');setCc('cc2','+961');setCc('cc3','+961');
-document.getElementById('eyeBtn').innerHTML=EYE;
-(function(){var c=document.getElementById('billChips');
+try{setCc('cc','+961');setCc('cc2','+961');setCc('cc3','+961');}catch(e){}
+try{document.getElementById('eyeBtn').innerHTML=EYE;}catch(e){}
+(function(){try{var c=document.getElementById('billChips');
  BILLS.forEach(function(b,i){var btn=document.createElement('button');btn.textContent=b;if(i===0)btn.className='active';
   btn.onclick=function(){billProvider=b;Array.prototype.forEach.call(c.children,function(x){x.className='';});btn.className='active';};
   c.appendChild(btn);});
@@ -605,8 +617,7 @@ document.getElementById('eyeBtn').innerHTML=EYE;
  DENOMS.forEach(function(dn){var btn=document.createElement('button');if(dn===denom)btn.className='active';
   btn.innerHTML='<span class="d">$'+dn+'</span><span class="l">'+fmt(dn*RATE)+' ل.ل.</span>';
   btn.onclick=function(){denom=dn;Array.prototype.forEach.call(dg.children,function(x){x.className='';});btn.className='active';};
-  dg.appendChild(btn);});
-})();
+  dg.appendChild(btn);});}catch(e){}})();
 function mode(m){curMode=m;
  document.getElementById('nameBox').style.display=m==='reg'?'block':'none';
  document.getElementById('authBtn').textContent=m==='reg'?'إنشاء الحساب التجريبي':'تسجيل الدخول';
@@ -632,12 +643,26 @@ function renderBal(){if(!lastUser)return;
  document.getElementById('balUsd').textContent=hideBal?'$ ••••':'$'+fmt(lastUser.usd);
  document.getElementById('balLbp').textContent=hideBal?'•••• ل.ل.':fmt(lastUser.lbp)+' ل.ل.';}
 function fullPhone(ccId,phoneId){var n=document.getElementById(phoneId).value.replace(/[\s()-]/g,'').replace(/^0+/,'');return document.getElementById(ccId).value+n;}
-function api(path,body){return fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(localStorage.getItem('token')||'')},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json();});}
+function api(path,body){
+ var req;
+ try{req=fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(storeGet('token')||'')},body:body?JSON.stringify(body):undefined});}
+ catch(e){return Promise.resolve({error:'تعذّر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى'});}
+ var timeout=new Promise(function(resolve){setTimeout(function(){resolve({error:'الخادم بطيء الآن (قد يكون نائمًا)، انتظر لحظة واضغط مرة أخرى'});},60000);});
+ return Promise.race([req.then(function(r){return r.json();}),timeout]).catch(function(){return{error:'تعذّر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى'};});}
 function doAuth(){
- var body={name:document.getElementById('name').value,phone:fullPhone('cc','phone'),pin:document.getElementById('pin').value};
+ var err=document.getElementById('authErr');err.textContent='';
+ var name=document.getElementById('name').value.trim();
+ var num=document.getElementById('phone').value.replace(/[^0-9]/g,'');
+ var pin=document.getElementById('pin').value.trim();
+ if(curMode==='reg'&&!name){err.textContent='اكتب اسمك أولًا';return;}
+ if(num.length<6){err.textContent='اكتب رقم هاتفك بدون الصفر الأول';return;}
+ if(!/^[0-9]{4}$/.test(pin)){err.textContent='الرمز السري يجب أن يكون 4 أرقام';return;}
+ var btn=document.getElementById('authBtn');var old=btn.textContent;btn.textContent='جارٍ الاتصال… انتظر لحظة';btn.disabled=true;
+ var body={name:name,phone:fullPhone('cc','phone'),pin:pin};
  api(curMode==='reg'?'/api/register':'/api/login',body).then(function(d){
-  if(d.error){document.getElementById('authErr').textContent=d.error;return;}
-  localStorage.setItem('token',d.token);showApp();refresh();
+  btn.textContent=old;btn.disabled=false;
+  if(!d||d.error){err.textContent=(d&&d.error)||'حدث خطأ، حاول مرة أخرى';return;}
+  storeSet('token',d.token);showApp();refresh();
  });}
 function fmt(n){return Number(n).toLocaleString('en-US');}
 function showApp(){document.getElementById('auth').classList.add('hidden');document.getElementById('app').classList.remove('hidden');}
@@ -716,10 +741,10 @@ function shareNumber(){var phone=lastUser?lastUser.phone:'';
 function calcLoan(){var a=Number(document.getElementById('loanAmt').value),m=Number(document.getElementById('loanMonths').value);
  if(!a||!m||a<=0||m<=0){document.getElementById('loanOut').textContent='أدخل المبلغ وعدد الأشهر';return;}
  document.getElementById('loanOut').textContent='القسط الشهري التجريبي: $'+fmt(Math.round(a/m*100)/100)+' لمدة '+m+' شهرًا، بلا فوائد.';}
-function logout(){localStorage.removeItem('token');location.reload();}
-if(localStorage.getItem('token')){showApp();refresh();}
-setInterval(function(){if(localStorage.getItem('token'))refresh();},5000);
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
+function logout(){storeDel('token');location.reload();}
+try{if(storeGet('token')){showApp();refresh();}}catch(e){}
+setInterval(function(){try{if(storeGet('token'))refresh();}catch(e){}},5000);
+try{if('serviceWorker' in navigator&&navigator.serviceWorker.getRegistrations)navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});});}catch(e){}
 </script>
 </body>
 </html>`;
