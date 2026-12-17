@@ -347,7 +347,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
     <div id="nameBox"><label>الاسم</label><input id="name" placeholder="مثال: علي"></div>
     <label>رقم الهاتف</label>
     <div class="row">
-      <input type="hidden" id="cc" value="+961"><button type="button" class="ccBtn" id="ccBtn" onclick="openCc('cc')"></button>
+      <input type="hidden" id="cc" value="+961"><button type="button" class="ccBtn" id="ccBtn" onclick="openCc('cc')"><span class="flag">🇱🇧</span><span>لبنان</span><span class="code">+961</span><span class="chev">▾</span></button>
       <input id="phone" inputmode="tel" placeholder="رقمك بدون الصفر الأول">
     </div>
     <label>رمز سري من 4 أرقام</label>
@@ -419,7 +419,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
       <p class="small">حوّل لأي رقم مسجّل في التطبيق، ويصله إشعار فورًا.</p>
       <label>رقم المستلم</label>
       <div class="row">
-        <input type="hidden" id="cc2" value="+961"><button type="button" class="ccBtn" id="cc2Btn" onclick="openCc('cc2')"></button>
+        <input type="hidden" id="cc2" value="+961"><button type="button" class="ccBtn" id="cc2Btn" onclick="openCc('cc2')"><span class="flag">🇱🇧</span><span>لبنان</span><span class="code">+961</span><span class="chev">▾</span></button>
         <input id="toPhone" inputmode="tel" placeholder="رقم المستلم بدون الصفر الأول">
       </div>
       <label>المبلغ (<span class="curName">دولار $</span>)</label>
@@ -488,7 +488,7 @@ h3{font-size:18px;font-weight:800;margin:0 0 8px}
       <div class="denoms" id="denomGrid"></div>
       <label>رقم الهاتف المراد شحنه</label>
       <div class="row">
-        <input type="hidden" id="cc3" value="+961"><button type="button" class="ccBtn" id="cc3Btn" onclick="openCc('cc3')"></button>
+        <input type="hidden" id="cc3" value="+961"><button type="button" class="ccBtn" id="cc3Btn" onclick="openCc('cc3')"><span class="flag">🇱🇧</span><span>لبنان</span><span class="code">+961</span><span class="chev">▾</span></button>
         <input id="rechargePhone" inputmode="tel" placeholder="رقم الهاتف بدون الصفر الأول">
       </div>
       <p class="small" style="text-align:center;margin-top:12px">الدفع من رصيدك التجريبي بعملة العمليات المختارة (<span class="curName">دولار $</span>) — سعر الصرف التجريبي 1$ = 89,500 ل.ل.</p>
@@ -564,8 +564,8 @@ var CARRIERS=['Touch','Alfa'], DENOMS=[1,3,5,10,20], RATE=89500, carrier='Touch'
 var curMode='reg', curCur='USD', billProvider='Touch', hideBal=false, lastUser=null, lastUnread=0;
 var ccTarget='cc';
 function countryByCode(code){for(var i=0;i<COUNTRIES.length;i++)if(COUNTRIES[i][1]===code)return COUNTRIES[i];return COUNTRIES[0];}
-function setCc(id,code){document.getElementById(id).value=code;var c=countryByCode(code);
- document.getElementById(id+'Btn').innerHTML='<span class="flag">'+c[2]+'</span><span>'+c[0]+'</span><span class="code">'+c[1]+'</span><span class="chev">▾</span>';}
+function setCc(id,code){var inp=document.getElementById(id),btn=document.getElementById(id+'Btn');if(!inp||!btn)return;inp.value=code;var c=countryByCode(code);
+ btn.innerHTML='<span class="flag">'+c[2]+'</span><span>'+c[0]+'</span><span class="code">'+c[1]+'</span><span class="chev">▾</span>';}
 function openCc(id){ccTarget=id;document.getElementById('ccSearch').value='';
  document.getElementById('ccOverlay').classList.remove('hidden');renderCcList();}
 function closeCc(){document.getElementById('ccOverlay').classList.add('hidden');}
